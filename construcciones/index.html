@@ -189,7 +189,6 @@ document.getElementById("ficha").innerHTML = `
   <div class="kv"><span>Dimensiones</span><span class="mono">${fmt(g.cubierta.largo_m)} × ${fmt(g.cubierta.ancho_m)} m</span></div>` : ""}
   <div class="kv"><span>Superficie relevada</span><span class="mono">${fmt(g.area_m2, 0)} m²</span></div>
   <div class="kv"><span>Altura aprox.</span><span class="mono">${fmt(g.cubierta ? g.cubierta.altura_m : g.altura_aprox_m)} m</span></div>
-  <div class="kv"><span>Fotos usadas</span><span class="mono">${fmt(g.camaras, 0)}</span></div>
   <div class="kv"><span>Ubicación</span><span class="mono">${fmt(g.lat, 5)}, ${fmt(g.lon, 5)}</span></div>`;
 
 new GLTFLoader().load(g.archivo, gltf => {
