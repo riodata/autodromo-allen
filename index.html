@@ -1,0 +1,541 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Autódromo de Allen — gemelo digital</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Modelo de elevación 3D (three.js) con las mismas capas del mapa web 2D,
+   ahora drapeadas sobre el relieve real del MDE. Cámara orbitable con mouse/touch. */
+:root{
+  --bg:#f4f1ea; --fg:#262220; --panel:#ffffff; --border:#ddd6ca;
+  --muted:#80766a; --accent:#b6572f; --accent-2:#2f6b63;
+  --map-bg:#15181a; --chip:#eee8db;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1b1917; --fg:#efe9e1; --panel:#252220; --border:#3a3531;
+    --muted:#9a8f82; --accent:#e08654; --accent-2:#5fae9f;
+    --map-bg:#0e1011; --chip:#2f2b27; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1b1917; --fg:#efe9e1; --panel:#252220; --border:#3a3531;
+  --muted:#9a8f82; --accent:#e08654; --accent-2:#5fae9f;
+  --map-bg:#0e1011; --chip:#2f2b27; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font:14px/1.45 "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.mono{font-family:"IBM Plex Mono", ui-monospace, monospace}
+header{
+  flex:0 0 auto; display:flex; align-items:center; gap:.6rem;
+  padding:.6rem max(16px, env(safe-area-inset-left,0px)) .6rem max(16px, env(safe-area-inset-left,0px));
+  padding-top:max(.6rem, env(safe-area-inset-top,0px));
+  border-bottom:1px solid var(--border); background:var(--panel);
+  flex-wrap:wrap;
+}
+header h1{font-size:1rem; margin:0; font-weight:700; letter-spacing:.01em}
+header .sub{color:var(--muted); font-size:.78rem}
+header .spacer{flex:1}
+#logoBadge{
+  flex:0 0 auto; display:flex; align-items:center; background:#fff;
+  border-radius:7px; padding:3px 9px; border:1px solid var(--border);
+}
+#logoBadge img{display:block; height:20px; width:auto}
+@media (max-width:760px){
+  #logoBadge{padding:2px 7px}
+  #logoBadge img{height:16px}
+}
+#menuBtn{
+  display:none; border:1px solid var(--border); background:var(--chip); color:var(--fg);
+  border-radius:8px; padding:.4rem .7rem; font:inherit; cursor:pointer;
+}
+.app{flex:1; display:flex; min-height:0}
+aside{
+  width:280px; flex:0 0 auto; background:var(--panel); border-right:1px solid var(--border);
+  overflow-y:auto; padding:.9rem; display:flex; flex-direction:column; gap:1rem;
+}
+.group{display:flex; flex-direction:column; gap:.45rem}
+.group h2{
+  font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted);
+  margin:0 0 .15rem 0; font-weight:700;
+}
+label.layer{
+  display:flex; align-items:center; gap:.55rem; padding:.4rem .5rem; border-radius:8px;
+  cursor:pointer; user-select:none;
+}
+label.layer:hover{background:var(--chip)}
+label.layer input{accent-color:var(--accent); width:16px; height:16px; flex:0 0 auto}
+label.layer .swatch{
+  width:14px; height:14px; border-radius:3px; flex:0 0 auto; border:1px solid rgba(0,0,0,.25);
+}
+label.layer .name{flex:1; min-width:0}
+label.layer .name b{display:block; font-size:.85rem}
+label.layer .name small{display:block; color:var(--muted); font-size:.72rem}
+.legend-box{
+  border:1px solid var(--border); border-radius:10px; padding:.6rem .7rem; background:var(--bg);
+  font-size:.76rem; color:var(--muted); display:none;
+}
+.legend-box.show{display:block}
+.legend-box .row{display:flex; align-items:center; gap:.4rem; margin:.2rem 0}
+.legend-box .sw{width:12px; height:12px; border-radius:3px; flex:0 0 auto}
+.grad{height:10px; border-radius:5px; margin:.3rem 0 .15rem 0}
+.gradlabels{display:flex; justify-content:space-between; font-family:"IBM Plex Mono",monospace; font-size:.7rem}
+.slider-row{display:flex; flex-direction:column; gap:.3rem; padding:.3rem .5rem}
+.slider-row .lbl{display:flex; justify-content:space-between; font-size:.76rem; color:var(--muted)}
+.slider-row input[type=range]{width:100%; accent-color:var(--accent)}
+.btn-row{display:flex; gap:.4rem; padding:0 .5rem}
+.btn{
+  flex:1; border:1px solid var(--border); background:var(--chip); color:var(--fg); border-radius:8px;
+  padding:.45rem .5rem; font:inherit; font-size:.78rem; cursor:pointer;
+}
+.btn:active{transform:scale(.97)}
+main{flex:1; position:relative; min-width:0; background:var(--map-bg); overflow:hidden}
+#canvasWrap{position:absolute; inset:0}
+#canvasWrap canvas{display:block; touch-action:none}
+#loading{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  color:#cfc9bf; font-size:.85rem; background:var(--map-bg); z-index:3; flex-direction:column; gap:.5rem;
+}
+#loading .bar{width:160px; height:4px; background:#2a2d2f; border-radius:3px; overflow:hidden}
+#loading .fill{height:100%; width:0%; background:var(--accent); transition:width .15s}
+#compass{
+  position:absolute; left:max(14px, env(safe-area-inset-left,0px)); top:14px; z-index:5;
+  width:44px; height:44px; display:flex; align-items:center; justify-content:center;
+  color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6);
+}
+#compass .dial{position:absolute; inset:0; transition:transform .05s linear}
+#compass .n{position:absolute; top:-1px; left:50%; transform:translateX(-50%); font-size:.68rem; font-weight:700}
+#elevLegend{
+  position:absolute; left:max(14px, env(safe-area-inset-left,0px)); bottom:58px; z-index:5; color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.6); font-family:"IBM Plex Mono",monospace; font-size:.72rem; display:none;
+}
+#elevLegend.show{display:block}
+#elevLegend .grad{width:120px; height:8px; border-radius:4px; margin-top:3px}
+#elevLegend .gl{display:flex; justify-content:space-between; width:120px}
+#scalebar{
+  position:absolute; left:max(14px, env(safe-area-inset-left,0px)); bottom:14px; z-index:5; color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.6); font-family:"IBM Plex Mono",monospace; font-size:.72rem;
+}
+#scalebar .bar{height:4px; background:#fff; border:1px solid #15181a; margin-top:2px; transition:width .1s linear}
+.ctrl-col{position:absolute; right:max(14px, env(safe-area-inset-right,0px)); bottom:14px; display:flex; flex-direction:column; gap:.4rem; z-index:5}
+.ctrl-btn{
+  width:34px; height:34px; border-radius:9px; border:1px solid var(--border); background:var(--panel);
+  color:var(--fg); font-size:1.1rem; cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.ctrl-btn:active{transform:scale(.94)}
+#popup{
+  position:absolute; max-height:70%; overflow:auto; z-index:10; background:var(--panel); border:1px solid var(--border); border-radius:10px;
+  padding:.65rem .75rem; box-shadow:0 8px 24px rgba(0,0,0,.28); font-size:.78rem; max-width:240px; display:none;
+}
+#popup h3{margin:0 0 .35rem 0; font-size:.85rem}
+#popup .pr{display:flex; justify-content:space-between; gap:.6rem; padding:.08rem 0; border-bottom:1px dashed var(--border)}
+#popup .pr:last-child{border-bottom:none}
+#popup .pr b{font-family:"IBM Plex Mono",monospace; font-weight:600}
+#popup .close{position:absolute; top:.35rem; right:.5rem; cursor:pointer; color:var(--muted); font-size:.9rem; background:none; border:none}
+#popup .fm{font-size:.7rem; color:var(--muted); margin-top:.35rem; line-height:1.5}
+.backdrop{position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:19; display:none}
+@media (max-width:760px){
+  #menuBtn{display:inline-flex; align-items:center; gap:.3rem}
+  aside{
+    position:fixed; left:0; top:0; bottom:0; z-index:20; transform:translateX(-105%);
+    transition:transform .22s ease; width:min(82vw,320px);
+    padding-top:max(.9rem, env(safe-area-inset-top,0px));
+    padding-left:max(.9rem, env(safe-area-inset-left,0px));
+  }
+  aside.open{transform:translateX(0)}
+  .backdrop.open{display:block}
+  header h1{font-size:.92rem}
+}
+</style>
+
+<header>
+  <span id="logoBadge"><img src="logo_riodata.png" alt="Río Data"></span>
+  <button id="menuBtn">☰ Capas</button>
+  <h1>Autódromo&nbsp;de&nbsp;Allen</h1>
+  <span class="sub">gemelo digital · relieve 3D, agua de lluvia y curvas de nivel</span>
+  <div class="spacer"></div>
+  <span class="sub mono" id="hdrStat">162,8 ha · vuelo 28/11/2026</span>
+</header>
+
+<div class="app">
+  <div class="backdrop" id="backdrop"></div>
+  <aside id="sidebar">
+    <div class="group">
+      <h2>Capa de base</h2>
+      <label class="layer"><input type="radio" name="base" value="ortomosaico" checked>
+        <span class="swatch" style="background:#8a8577"></span>
+        <span class="name"><b>Ortomosaico</b><small>foto aérea del relevamiento</small></span></label>
+      <label class="layer"><input type="radio" name="base" value="mde">
+        <span class="swatch" style="background:linear-gradient(90deg,#2b3a8c,#e2e27a,#b0282b)"></span>
+        <span class="name"><b>Relieve (MDT)</b><small>altura del terreno con sombreado</small></span></label>
+      <label class="layer"><input type="radio" name="base" value="ninguna">
+        <span class="swatch" style="background:transparent;border-style:dashed"></span>
+        <span class="name"><b>Ninguna</b><small>relieve liso</small></span></label>
+      <div class="legend-box" id="legend-mde">
+        <div class="grad" style="background:linear-gradient(90deg,#2b3a8c,#8fb8d8,#e2e27a,#e8833a,#b0282b)"></div>
+        <div class="gradlabels"><span id="lgMin">298 m</span><span id="lgMax">318 m</span></div>
+        <div style="margin-top:.2rem">metros sobre el nivel del mar</div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Agua de lluvia</h2>
+      <label class="layer"><input type="checkbox" id="chk-esc" checked>
+        <span class="swatch" style="background:#1f5bd8"></span>
+        <span class="name"><b>Escorrentías</b><small>por dónde corre el agua · más grueso = más agua</small></span></label>
+      <label class="layer"><input type="checkbox" id="chk-agua" checked>
+        <span class="swatch" style="background:linear-gradient(90deg,#00a3d9 50%,#ffb000 50%)"></span>
+        <span class="name"><b>Depresiones y anegamientos</b><small>dónde se acumula · tocar para ver datos</small></span></label>
+      <label class="layer"><input type="checkbox" id="chk-cuencas">
+        <span class="swatch" style="background:linear-gradient(90deg,#e6194b,#3cb44b,#e6a800,#4363d8);border:2px solid #262220"></span>
+        <span class="name"><b>Cuencas</b><small>zonas que desaguan por un mismo punto</small></span></label>
+      <div class="legend-box show" id="legend-agua">
+        <div class="row"><span class="sw" style="background:#1f5bd8;height:4px"></span>Escorrentía</div>
+        <div class="row"><span class="sw" style="background:#00a3d9"></span>Depresión (más de 20 cm)</div>
+        <div class="row"><span class="sw" style="background:#ffb000"></span>Anegamiento (5 a 20 cm)</div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Referencias</h2>
+      <label class="layer"><input type="checkbox" id="chk-curvas">
+        <span class="swatch" style="background:repeating-linear-gradient(0deg,#4a1e00 0 2px,transparent 2px 5px)"></span>
+        <span class="name"><b>Curvas de nivel</b><small>cada 0,5 m · maestras cada 2,5 m</small></span></label>
+      <label class="layer"><input type="checkbox" id="chk-pr" checked>
+        <span class="swatch" style="background:#ffd000"></span>
+        <span class="name"><b>Puntos de referencia</b><small>PR-1 a PR-4 · coordenadas para replanteo</small></span></label>
+      <label class="layer"><input type="checkbox" id="chk-lim" checked>
+        <span class="swatch" style="background:transparent;border:2px dashed #fff;outline:1px solid #333"></span>
+        <span class="name"><b>Límite del relevamiento</b><small>162,8 ha</small></span></label>
+    </div>
+
+    <div class="group">
+      <h2>Vista 3D</h2>
+      <div class="slider-row">
+        <span class="lbl"><span>Exageración vertical</span><span class="mono" id="exagVal">4.0×</span></span>
+        <input type="range" id="exag" min="1" max="10" step="0.5" value="4">
+      </div>
+      <label class="layer"><input type="checkbox" id="chk-autorotate">
+        <span class="swatch" style="background:transparent;border:2px dashed var(--muted)"></span>
+        <span class="name"><b>Rotación automática</b><small>gira la cámara sola</small></span></label>
+      <div class="btn-row">
+        <button class="btn" id="resetCam">⤢ Ajustar vista</button>
+        <button class="btn" id="topCam">⊙ Vista cenital</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Acerca de</h2>
+      <p style="color:var(--muted); font-size:.74rem; margin:0">
+        Relevamiento fotogramétrico con dron DJI Matrice 4E y posicionamiento RTK
+        (28/11/2026, 60 m de altura, 6.647 fotos). Relieve a partir del modelo
+        digital del terreno (MDT) con alturas en metros sobre el nivel del mar
+        (GEOIDE-Ar16). Tocá el terreno para ver la altura y los datos de cada lugar.
+        Las profundidades y volúmenes de las depresiones son estimados.
+        Coordenadas: POSGAR 2007 / Argentina faja 2 (EPSG:5344).
+      </p>
+    </div>
+  </aside>
+
+  <main>
+    <div id="canvasWrap"></div>
+    <div id="loading"><div>Cargando modelo 3D…</div><div class="bar"><div class="fill" id="loadFill"></div></div></div>
+    <div id="compass">
+      <svg class="dial" width="36" height="36" viewBox="0 0 36 36">
+        <path d="M18 3 L24 18 L18 14 L12 18 Z" fill="currentColor"/>
+        <path d="M18 33 L24 18 L18 22 L12 18 Z" fill="currentColor" opacity=".45"/>
+      </svg>
+      <span class="n">N</span>
+    </div>
+    <div id="elevLegend">
+      <div>Elevación (m s.n.m.)</div>
+      <div class="grad" style="background:linear-gradient(90deg,#2b3a8c,#8fb8d8,#e2e27a,#e8833a,#b0282b)"></div>
+      <div class="gl"><span id="elMin">298 m</span><span id="elMax">318 m</span></div>
+    </div>
+    <div id="scalebar"><div id="sbLabel">100 m</div><div class="bar" id="sbBar" style="width:80px"></div></div>
+    <div class="ctrl-col">
+      <button class="ctrl-btn" id="zoomIn" title="Acercar">+</button>
+      <button class="ctrl-btn" id="zoomOut" title="Alejar">−</button>
+      <button class="ctrl-btn" id="zoomFit" title="Ajustar">⤢</button>
+    </div>
+    <div id="popup"><button class="close" id="popupClose">✕</button><div id="popupBody"></div></div>
+  </main>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script>
+(function(){
+"use strict";
+function fmt(v, d){ if (v===null||v===undefined||isNaN(v)) return "–"; return Number(v).toLocaleString("es-AR",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function row(k, v){ return "<div class='pr'><span>"+k+"</span><b>"+v+"</b></div>"; }
+var loadFill = document.getElementById("loadFill"), loadingEl = document.getElementById("loading");
+function setProgress(p){ loadFill.style.width = Math.round(p*100)+"%"; }
+
+var meta, heightArr, validArr, left,right,bottom,top,zmin,zmax,nx,ny,cx,cy,widthM,depthM;
+var gCu, gEsc, gAgua, gLim, gPR;
+var scene, camera, renderer, controls, terrainGroup, terrainMesh, terrainGeo, materials = {};
+var ovl = {}, grp = {};
+var cuFeat = [], aguaFeat = [];
+var exaggeration = 4, currentBase = "ortomosaico";
+
+function b64ToBuffer(b64){ var bin = atob(b64), buf = new Uint8Array(bin.length); for (var i=0;i<bin.length;i++) buf[i]=bin.charCodeAt(i); return buf.buffer; }
+
+Promise.all(["heightmeta.json","cuencas.geojson","escorrentias.geojson","agua.geojson","limite.geojson","puntos_referencia.geojson"]
+  .map(function(u){ return fetch(u).then(function(r){ setProgress(0.05+Math.random()*0.25); return r.json(); }); })
+).then(function(res){
+  meta=res[0]; gCu=res[1]; gEsc=res[2]; gAgua=res[3]; gLim=res[4]; gPR=res[5];
+  heightArr = new Float32Array(b64ToBuffer(meta.height_b64));
+  validArr = new Uint8Array(b64ToBuffer(meta.valid_b64));
+  setProgress(0.4);
+  left=meta.left; right=meta.right; bottom=meta.bottom; top=meta.top; zmin=meta.zmin; zmax=meta.zmax; nx=meta.nx; ny=meta.ny;
+  cx=(left+right)/2; cy=(bottom+top)/2; widthM=right-left; depthM=top-bottom;
+  ["elMin","lgMin"].forEach(function(id){ document.getElementById(id).textContent = Math.round(zmin)+" m"; });
+  ["elMax","lgMax"].forEach(function(id){ document.getElementById(id).textContent = Math.round(zmax)+" m"; });
+  initScene(); buildTerrain(); setProgress(0.6);
+  buildOverlay("cuencas","cuencas_tex.png",1,false);
+  buildOverlay("agua","agua_tex.png",3,true);
+  buildOverlay("curvas","curvas_tex.png",2,false);
+  buildVectors(); setProgress(0.95);
+  setupUI(); fitCamera(); animate(); setProgress(1);
+  setTimeout(function(){ loadingEl.style.display = "none"; }, 200);
+}).catch(function(err){
+  loadingEl.innerHTML = "<div style='color:#e08654'>Error cargando el modelo 3D:<br>"+err.message+"</div>"; console.error(err);
+});
+
+function toLocalXZ(gx, gy){ return [gx - cx, -(gy - cy)]; }
+function heightAtGeo(gx, gy){
+  var fc=(gx-left)/(right-left)*(nx-1), fr=(top-gy)/(top-bottom)*(ny-1);
+  fc=Math.max(0,Math.min(nx-1,fc)); fr=Math.max(0,Math.min(ny-1,fr));
+  var c0=Math.floor(fc), r0=Math.floor(fr), c1=Math.min(nx-1,c0+1), r1=Math.min(ny-1,r0+1), tx=fc-c0, ty=fr-r0;
+  var h0=heightArr[r0*nx+c0]*(1-tx)+heightArr[r0*nx+c1]*tx, h1=heightArr[r1*nx+c0]*(1-tx)+heightArr[r1*nx+c1]*tx;
+  return h0*(1-ty)+h1*ty;
+}
+
+function initScene(){
+  var wrap = document.getElementById("canvasWrap");
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--map-bg").trim() || "#15181a");
+  camera = new THREE.PerspectiveCamera(45, wrap.clientWidth/wrap.clientHeight, 1, 20000);
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  wrap.appendChild(renderer.domElement);
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 20; controls.maxDistance = 6000;
+  controls.maxPolarAngle = Math.PI*0.49;
+  scene.add(new THREE.HemisphereLight(0xfaf3e2, 0x1a1712, 1.15));
+  var az=315*Math.PI/180, alt=45*Math.PI/180, dir=new THREE.DirectionalLight(0xffffff,0.7);
+  dir.position.set(-Math.sin(az)*Math.cos(alt), Math.sin(alt), -Math.cos(az)*Math.cos(alt)).multiplyScalar(500);
+  scene.add(dir);
+  terrainGroup = new THREE.Group(); scene.add(terrainGroup);
+  window.addEventListener("resize", function(){
+    camera.aspect = wrap.clientWidth/wrap.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  });
+}
+
+function makeValidTexture(){
+  var data = new Uint8Array(nx*ny*4);
+  for (var i=0;i<nx*ny;i++){ var v = validArr[i] > 127 ? 255 : 0; data[i*4]=v; data[i*4+1]=v; data[i*4+2]=v; data[i*4+3]=v; }
+  var t = new THREE.DataTexture(data, nx, ny, THREE.RGBAFormat); t.flipY=false; t.magFilter=t.minFilter=THREE.LinearFilter; t.needsUpdate=true; return t;
+}
+function tex(url){ var t = new THREE.TextureLoader().load(url); t.flipY=false; t.encoding=THREE.sRGBEncoding; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t; }
+
+function buildTerrain(){
+  var pos = new Float32Array(nx*ny*3), uv = new Float32Array(nx*ny*2);
+  for (var r=0;r<ny;r++) for (var c=0;c<nx;c++){
+    var i=r*nx+c, gx=left+(c/(nx-1))*(right-left), gy=top-(r/(ny-1))*(top-bottom), loc=toLocalXZ(gx,gy);
+    pos[i*3]=loc[0]; pos[i*3+1]=heightArr[i]-zmin; pos[i*3+2]=loc[1]; uv[i*2]=c/(nx-1); uv[i*2+1]=r/(ny-1);
+  }
+  var idx = new Uint32Array((nx-1)*(ny-1)*6), k=0;
+  for (var r2=0;r2<ny-1;r2++) for (var c2=0;c2<nx-1;c2++){ var a=r2*nx+c2,b=a+1,cc=a+nx,d=cc+1; idx[k++]=a;idx[k++]=cc;idx[k++]=b;idx[k++]=b;idx[k++]=cc;idx[k++]=d; }
+  terrainGeo = new THREE.BufferGeometry();
+  terrainGeo.setAttribute("position", new THREE.BufferAttribute(pos,3));
+  terrainGeo.setAttribute("uv", new THREE.BufferAttribute(uv,2));
+  terrainGeo.setIndex(new THREE.BufferAttribute(idx,1));
+  terrainGeo.computeVertexNormals();
+  var common = {roughness:0.92, metalness:0.0, alphaTest:0.5, side:THREE.DoubleSide, alphaMap:makeValidTexture()};
+  materials.ortomosaico = new THREE.MeshStandardMaterial(Object.assign({map:tex("ortomosaico.jpg")}, common));
+  materials.mde = new THREE.MeshStandardMaterial(Object.assign({map:tex("mde.jpg")}, common));
+  materials.ninguna = new THREE.MeshStandardMaterial(Object.assign({color:0xcfc6b5}, common));
+  terrainMesh = new THREE.Mesh(terrainGeo, materials.ortomosaico);
+  terrainGroup.add(terrainMesh);
+}
+
+function buildOverlay(name, url, order, visible){
+  var mat = new THREE.MeshBasicMaterial({map:tex(url), transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    polygonOffset:true, polygonOffsetFactor:-order, polygonOffsetUnits:-order});
+  var m = new THREE.Mesh(terrainGeo, mat); m.position.y = 0.05*order; m.renderOrder = order; m.visible = visible;
+  terrainGroup.add(m); ovl[name] = m;
+}
+
+function tubeLine(points, color, radius, closed){
+  if (closed && points.length>2 && points[0].distanceToSquared(points[points.length-1])<1e-6) points = points.slice(0, points.length-1);
+  if (points.length < 2) return new THREE.Group();
+  var curve = new THREE.CatmullRomCurve3(points, !!closed, "centripetal");
+  var geo = new THREE.TubeGeometry(curve, Math.max(6, Math.min(300, points.length*2)), radius, 5, !!closed);
+  var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color:color})); mesh.renderOrder = 5; return mesh;
+}
+function densify(ring, step){
+  var out=[];
+  for (var i=0;i<ring.length-1;i++){ var a=ring[i], b=ring[i+1], d=Math.hypot(b[0]-a[0], b[1]-a[1]), n=Math.max(1, Math.ceil(d/step));
+    for (var k=0;k<n;k++) out.push([a[0]+(b[0]-a[0])*k/n, a[1]+(b[1]-a[1])*k/n]); }
+  out.push(ring[ring.length-1]); return out;
+}
+function ringToPoints(ring, yOff){
+  return ring.map(function(p){ var l=toLocalXZ(p[0],p[1]); return new THREE.Vector3(l[0], heightAtGeo(p[0],p[1])-zmin+yOff, l[1]); });
+}
+function localPolys(geom){
+  var polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
+  return polys.map(function(poly){ var rr = poly.map(function(ring){ return ring.map(function(pt){ return toLocalXZ(pt[0],pt[1]); }); }); return {ext:rr[0], holes:rr.slice(1)}; });
+}
+
+function buildVectors(){
+  // escorrentias
+  grp.esc = new THREE.Group();
+  gEsc.features.forEach(function(f){
+    var o = f.properties.orden || 0, rad = 0.22 + 0.22*Math.max(o,0);
+    var lines = f.geometry.type === "LineString" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    lines.forEach(function(l){ grp.esc.add(tubeLine(ringToPoints(l, 0.25), 0x0a2fb0, rad, false)); });
+  });
+  terrainGroup.add(grp.esc);
+  // cuencas: contornos + datos
+  grp.cu = new THREE.Group();
+  gCu.features.forEach(function(f){
+    var polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    var col = new THREE.Color(f.properties.color);
+    polys.forEach(function(poly){ poly.forEach(function(ring){ grp.cu.add(tubeLine(ringToPoints(ring, 0.3), col, 0.9, true)); }); });
+    cuFeat.push({polys:localPolys(f.geometry), props:f.properties});
+  });
+  grp.cu.visible = false; terrainGroup.add(grp.cu);
+  gAgua.features.forEach(function(f){ aguaFeat.push({polys:localPolys(f.geometry), props:f.properties}); });
+  // limite
+  grp.lim = new THREE.Group();
+  gLim.features.forEach(function(f){ f.geometry.coordinates.forEach(function(ring){ grp.lim.add(tubeLine(ringToPoints(densify(ring, 4), 0.5), 0xffffff, 0.9, true)); }); });
+  terrainGroup.add(grp.lim);
+  // puntos de referencia
+  grp.pr = new THREE.Group();
+  gPR.features.forEach(function(f){
+    var p = f.geometry.coordinates, l = toLocalXZ(p[0],p[1]), h = heightAtGeo(p[0],p[1])-zmin;
+    var pin = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,6,12), new THREE.MeshBasicMaterial({color:0x222222}));
+    pin.position.set(l[0], h+3, l[1]);
+    var head = new THREE.Mesh(new THREE.ConeGeometry(3.2,5,4), new THREE.MeshBasicMaterial({color:0xffd000}));
+    head.position.set(l[0], h+8.5, l[1]); head.rotation.x = Math.PI;
+    var spr = makeLabel(f.properties.ID); spr.position.set(l[0], h+15, l[1]);
+    var g = new THREE.Group(); g.add(pin); g.add(head); g.add(spr); g.userData = f.properties; grp.pr.add(g);
+  });
+  terrainGroup.add(grp.pr);
+}
+
+function makeLabel(text){
+  var c = document.createElement("canvas"); c.width=128; c.height=56; var x=c.getContext("2d");
+  x.fillStyle="#ffd000"; x.strokeStyle="#000"; x.lineWidth=3;
+  x.beginPath(); x.roundRect ? x.roundRect(4,6,120,44,9) : x.rect(4,6,120,44); x.fill(); x.stroke();
+  x.fillStyle="#000"; x.font="bold 30px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,64,29);
+  var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  var s = new THREE.Sprite(new THREE.SpriteMaterial({map:t, depthTest:false})); s.scale.set(22,9.6,1); s.renderOrder = 10; return s;
+}
+
+function pointInRing(x, z, ring){
+  var inside=false;
+  for (var i=0,j=ring.length-1;i<ring.length;j=i++){ var xi=ring[i][0],zi=ring[i][1],xj=ring[j][0],zj=ring[j][1];
+    if (((zi>z)!==(zj>z)) && (x < (xj-xi)*(z-zi)/(zj-zi)+xi)) inside=!inside; }
+  return inside;
+}
+function findIn(list, x, z){
+  for (var i=0;i<list.length;i++) for (var k=0;k<list[i].polys.length;k++){
+    var p=list[i].polys[k]; if (pointInRing(x,z,p.ext) && !p.holes.some(function(h){ return pointInRing(x,z,h); })) return list[i].props; }
+  return null;
+}
+
+function setBase(which){
+  currentBase = which; terrainMesh.material = materials[which] || materials.ninguna;
+  document.getElementById("legend-mde").classList.toggle("show", which==="mde");
+  document.getElementById("elevLegend").classList.toggle("show", which==="mde");
+}
+function fitCamera(){
+  var d = Math.max(widthM, depthM);
+  camera.position.set(d*0.35, d*0.45, d*0.62); controls.target.set(0,0,0); controls.update();
+}
+function topCamera(){
+  var d = Math.max(widthM, depthM);
+  camera.position.set(0, d*1.15, 0.01); controls.target.set(0,0,0); controls.update();
+}
+
+function setupUI(){
+  document.querySelectorAll("input[name=base]").forEach(function(r){ r.addEventListener("change", function(){ if (this.checked) setBase(this.value); }); });
+  setBase("ortomosaico");
+  function bind(id, fn){ var el=document.getElementById(id); el.addEventListener("change", function(){ fn(this.checked); }); fn(el.checked); }
+  bind("chk-esc", function(v){ grp.esc.visible=v; });
+  bind("chk-agua", function(v){ ovl.agua.visible=v; });
+  bind("chk-cuencas", function(v){ ovl.cuencas.visible=v; grp.cu.visible=v; });
+  bind("chk-curvas", function(v){ ovl.curvas.visible=v; });
+  bind("chk-pr", function(v){ grp.pr.visible=v; });
+  bind("chk-lim", function(v){ grp.lim.visible=v; });
+  var exagEl=document.getElementById("exag"), exagVal=document.getElementById("exagVal");
+  exagEl.addEventListener("input", function(){ exaggeration=parseFloat(this.value); terrainGroup.scale.y=exaggeration; exagVal.textContent=exaggeration.toFixed(1)+"×"; });
+  terrainGroup.scale.y = exaggeration;
+  document.getElementById("chk-autorotate").addEventListener("change", function(){ controls.autoRotate=this.checked; controls.autoRotateSpeed=1.1; });
+  document.getElementById("resetCam").addEventListener("click", fitCamera);
+  document.getElementById("topCam").addEventListener("click", topCamera);
+  document.getElementById("zoomFit").addEventListener("click", fitCamera);
+  document.getElementById("zoomIn").addEventListener("click", function(){ dolly(0.8); });
+  document.getElementById("zoomOut").addEventListener("click", function(){ dolly(1.25); });
+  function dolly(f){ var p=camera.position,t=controls.target; p.x=t.x+(p.x-t.x)*f; p.y=t.y+(p.y-t.y)*f; p.z=t.z+(p.z-t.z)*f; controls.update(); }
+  var sidebar=document.getElementById("sidebar"), backdrop=document.getElementById("backdrop");
+  document.getElementById("menuBtn").addEventListener("click", function(){ sidebar.classList.add("open"); backdrop.classList.add("open"); });
+  backdrop.addEventListener("click", function(){ sidebar.classList.remove("open"); backdrop.classList.remove("open"); });
+  var dom=renderer.domElement, down=null;
+  dom.addEventListener("pointerdown", function(ev){ down={x:ev.clientX,y:ev.clientY}; });
+  dom.addEventListener("pointermove", function(ev){ if (down && Math.hypot(ev.clientX-down.x, ev.clientY-down.y) > 6) down=null; });
+  dom.addEventListener("pointerup", function(ev){ if (!down) return; down=null; handleTap(ev); });
+  function handleTap(ev){
+    var rect=dom.getBoundingClientRect(), ndc=new THREE.Vector2(((ev.clientX-rect.left)/rect.width)*2-1, -((ev.clientY-rect.top)/rect.height)*2+1);
+    var rc=new THREE.Raycaster(); rc.setFromCamera(ndc, camera);
+    if (grp.pr.visible){ var hp = rc.intersectObjects(grp.pr.children, true); if (hp.length){ var o=hp[0].object; while(o && !o.userData.ID) o=o.parent; if (o){ showPR(o.userData, ev); return; } } }
+    var hits = rc.intersectObject(terrainMesh, false); if (!hits.length) return;
+    var pt=hits[0].point, gx=pt.x+cx, gy=cy-pt.z, h=heightAtGeo(gx,gy);
+    var html = "<h3>Punto del terreno</h3>" + row("Altura", fmt(h,2)+" m s.n.m.") + row("X (Este)", fmt(gx,1)) + row("Y (Norte)", fmt(gy,1));
+    var a = ovl.agua.visible ? findIn(aguaFeat, pt.x, pt.z) : null;
+    if (a){ html += "<h3 style='margin-top:.55rem'>"+a.tipo+"</h3>" + row("Superficie", fmt(a.area_m2,0)+" m²") + row("Profundidad máx.", fmt(a.prof_max,2)+" m") + row("Volumen", fmt(a.vol_m3,1)+" m³");
+      if (a.obs) html += "<div class='fm'>"+a.obs.replace("dia","día")+"</div>"; }
+    var c = findIn(cuFeat, pt.x, pt.z);
+    if (c){ html += "<h3 style='margin-top:.55rem'>"+(c.nombre==="Difuso"?"Escurrimiento difuso":"Cuenca "+c.nombre)+"</h3>" + row("Superficie", fmt(c.area_ha,2)+" ha") +
+      row("Altura", fmt(c.cota_min,1)+" – "+fmt(c.cota_max,1)+" m");
+      if (c.salida_x) html += "<div class='fm'>El agua de esta cuenca sale del predio por "+fmt(c.salida_x,0)+" / "+fmt(c.salida_y,0)+".</div>"; }
+    showPopup(html, ev);
+  }
+  document.getElementById("popupClose").addEventListener("click", function(){ document.getElementById("popup").style.display="none"; });
+}
+function showPR(p, ev){
+  showPopup("<h3>"+p.ID+" · punto de referencia</h3>" + row("X (Este)", fmt(p.X,2)) + row("Y (Norte)", fmt(p.Y,2)) + row("Z", fmt(p.Z_SNM,2)+" m s.n.m.") +
+    "<div class='fm'>"+p.DESCRIP+"</div>", ev);
+}
+function showPopup(html, ev){
+  var pop=document.getElementById("popup"); document.getElementById("popupBody").innerHTML=html; pop.style.display="block";
+  var rect=document.querySelector("main").getBoundingClientRect(), x=ev.clientX-rect.left+14, y=ev.clientY-rect.top+14;
+  pop.style.left=Math.max(8, Math.min(x, rect.width-250))+"px"; pop.style.top=Math.max(8, Math.min(y, rect.height-pop.offsetHeight-10))+"px";
+}
+function niceLength(t){ if (!isFinite(t)||t<=0) return 1; var e=Math.floor(Math.log10(t)), cs=[5,2,1]; for (var i=0;i<cs.length;i++){ var v=cs[i]*Math.pow(10,e); if (v<=t) return v; } return Math.pow(10,e); }
+var sA=new THREE.Vector3(), sB=new THREE.Vector3();
+function updateScalebar(){
+  var rect=renderer.domElement.getBoundingClientRect(); if (!rect.width) return;
+  sA.copy(controls.target); sB.copy(controls.target); sB.x+=10; sA.project(camera); sB.project(camera);
+  var dx=(sB.x-sA.x)*0.5*rect.width, dy=(sB.y-sA.y)*0.5*rect.height, pxm=Math.sqrt(dx*dx+dy*dy)/10; if (!isFinite(pxm)||pxm<1e-4) return;
+  var len=niceLength(90/pxm), px=Math.max(6, Math.min(len*pxm, 260));
+  document.getElementById("sbBar").style.width=px.toFixed(0)+"px"; document.getElementById("sbLabel").textContent=(len>=1000?(len/1000)+" km":len+" m");
+}
+function animate(){
+  requestAnimationFrame(animate); controls.update();
+  document.querySelector("#compass .dial").style.transform="rotate("+(controls.getAzimuthalAngle()*180/Math.PI)+"deg)";
+  updateScalebar(); renderer.render(scene, camera);
+}
+})();
+</script>
+</body></html>
