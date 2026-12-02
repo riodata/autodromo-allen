@@ -190,14 +190,14 @@ main{flex:1; position:relative; min-width:0; background:var(--map-bg); overflow:
         <span class="name"><b>Escorrentías</b><small>por dónde corre el agua · más grueso = más agua</small></span></label>
       <label class="layer"><input type="checkbox" id="chk-agua" checked>
         <span class="swatch" style="background:linear-gradient(90deg,#00a3d9 50%,#ffb000 50%)"></span>
-        <span class="name"><b>Depresiones y anegamientos</b><small>dónde se acumula · tocar para ver datos</small></span></label>
+        <span class="name"><b>Depresiones</b><small>dónde se acumula el agua · tocar para ver datos</small></span></label>
       <label class="layer"><input type="checkbox" id="chk-cuencas">
         <span class="swatch" style="background:linear-gradient(90deg,#e6194b,#3cb44b,#e6a800,#4363d8);border:2px solid #262220"></span>
         <span class="name"><b>Cuencas</b><small>zonas que desaguan por un mismo punto</small></span></label>
       <div class="legend-box show" id="legend-agua">
         <div class="row"><span class="sw" style="background:#1f5bd8;height:4px"></span>Escorrentía</div>
-        <div class="row"><span class="sw" style="background:#00a3d9"></span>Depresión (más de 20 cm)</div>
-        <div class="row"><span class="sw" style="background:#ffb000"></span>Anegamiento (5 a 20 cm)</div>
+        <div class="row"><span class="sw" style="background:#00a3d9"></span>Depresión de más de 20 cm</div>
+        <div class="row"><span class="sw" style="background:#ffb000"></span>Depresión de menos de 20 cm</div>
       </div>
     </div>
 
@@ -205,7 +205,7 @@ main{flex:1; position:relative; min-width:0; background:var(--map-bg); overflow:
       <h2>Referencias</h2>
       <label class="layer"><input type="checkbox" id="chk-curvas">
         <span class="swatch" style="background:repeating-linear-gradient(0deg,#4a1e00 0 2px,transparent 2px 5px)"></span>
-        <span class="name"><b>Curvas de nivel</b><small>cada 0,5 m · maestras cada 2,5 m</small></span></label>
+        <span class="name"><b>Curvas de nivel</b><small>cada 0,5 m · maestras cada 2,5 m con su altura</small></span></label>
       <label class="layer"><input type="checkbox" id="chk-pr" checked>
         <span class="swatch" style="background:#ffd000"></span>
         <span class="name"><b>Puntos de referencia</b><small>PR-1 a PR-4 · coordenadas para replanteo</small></span></label>
@@ -508,7 +508,7 @@ function setupUI(){
     var c = findIn(cuFeat, pt.x, pt.z);
     if (c){ html += "<h3 style='margin-top:.55rem'>"+(c.nombre==="Difuso"?"Escurrimiento difuso":"Cuenca "+c.nombre)+"</h3>" + row("Superficie", fmt(c.area_ha,2)+" ha") +
       row("Altura", fmt(c.cota_min,1)+" – "+fmt(c.cota_max,1)+" m");
-      if (c.salida_x) html += "<div class='fm'>El agua de esta cuenca sale del predio por "+fmt(c.salida_x,0)+" / "+fmt(c.salida_y,0)+".</div>"; }
+    }
     showPopup(html, ev);
   }
   document.getElementById("popupClose").addEventListener("click", function(){ document.getElementById("popup").style.display="none"; });
