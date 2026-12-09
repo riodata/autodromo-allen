@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Autódromo de Allen — gemelo digital</title>
+<title>Relevamiento fotogramétrico Autódromo de Allen — gemelo digital</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
@@ -156,8 +156,8 @@ main{flex:1; position:relative; min-width:0; background:var(--map-bg); overflow:
 <header>
   <span id="logoBadge"><img src="logo_riodata.png" alt="Río Data"></span>
   <button id="menuBtn">☰ Capas</button>
-  <h1>Autódromo&nbsp;de&nbsp;Allen</h1>
-  <span class="sub">gemelo digital · relieve 3D, agua de lluvia y curvas de nivel</span>
+  <h1>Relevamiento fotogramétrico Autódromo&nbsp;de&nbsp;Allen</h1>
+  <span class="sub">gemelo digital · relieve 3D, líneas de escurrimiento, depresiones y curvas de nivel</span>
   <div class="spacer"></div>
   <span class="sub mono" id="hdrStat">162,8 ha · vuelo 28/11/2026</span>
 </header>
@@ -187,15 +187,15 @@ main{flex:1; position:relative; min-width:0; background:var(--map-bg); overflow:
       <h2>Agua de lluvia</h2>
       <label class="layer"><input type="checkbox" id="chk-esc" checked>
         <span class="swatch" style="background:#1f5bd8"></span>
-        <span class="name"><b>Escorrentías</b><small>por dónde corre el agua · más grueso = más agua</small></span></label>
+        <span class="name"><b>Líneas de escurrimiento</b><small>por dónde corre el agua de lluvia</small></span></label>
       <label class="layer"><input type="checkbox" id="chk-agua" checked>
         <span class="swatch" style="background:linear-gradient(90deg,#00a3d9 50%,#ffb000 50%)"></span>
         <span class="name"><b>Depresiones</b><small>dónde se acumula el agua · tocar para ver datos</small></span></label>
       <label class="layer"><input type="checkbox" id="chk-cuencas">
         <span class="swatch" style="background:linear-gradient(90deg,#e6194b,#3cb44b,#e6a800,#4363d8);border:2px solid #262220"></span>
-        <span class="name"><b>Cuencas</b><small>zonas que desaguan por un mismo punto</small></span></label>
+        <span class="name"><b>Subcuencas superficiales</b><small>zonas que drenan el agua hacia un mismo punto</small></span></label>
       <div class="legend-box show" id="legend-agua">
-        <div class="row"><span class="sw" style="background:#1f5bd8;height:4px"></span>Escorrentía</div>
+        <div class="row"><span class="sw" style="background:#1f5bd8;height:4px"></span>Línea de escurrimiento</div>
         <div class="row"><span class="sw" style="background:#00a3d9"></span>Depresión de más de 20 cm</div>
         <div class="row"><span class="sw" style="background:#ffb000"></span>Depresión de menos de 20 cm</div>
       </div>
@@ -206,9 +206,6 @@ main{flex:1; position:relative; min-width:0; background:var(--map-bg); overflow:
       <label class="layer"><input type="checkbox" id="chk-curvas">
         <span class="swatch" style="background:repeating-linear-gradient(0deg,#4a1e00 0 2px,transparent 2px 5px)"></span>
         <span class="name"><b>Curvas de nivel</b><small>cada 0,5 m · maestras cada 2,5 m con su altura</small></span></label>
-      <label class="layer"><input type="checkbox" id="chk-pr" checked>
-        <span class="swatch" style="background:#ffd000"></span>
-        <span class="name"><b>Puntos de referencia</b><small>PR-1 a PR-4 · coordenadas para replanteo</small></span></label>
       <label class="layer"><input type="checkbox" id="chk-lim" checked>
         <span class="swatch" style="background:transparent;border:2px dashed #fff;outline:1px solid #333"></span>
         <span class="name"><b>Límite del relevamiento</b><small>162,8 ha</small></span></label>
@@ -278,7 +275,7 @@ var loadFill = document.getElementById("loadFill"), loadingEl = document.getElem
 function setProgress(p){ loadFill.style.width = Math.round(p*100)+"%"; }
 
 var meta, heightArr, validArr, left,right,bottom,top,zmin,zmax,nx,ny,cx,cy,widthM,depthM;
-var gCu, gEsc, gAgua, gLim, gPR;
+var gCu, gEsc, gAgua, gLim;
 var scene, camera, renderer, controls, terrainGroup, terrainMesh, terrainGeo, materials = {};
 var ovl = {}, grp = {};
 var cuFeat = [], aguaFeat = [];
@@ -286,10 +283,10 @@ var exaggeration = 4, currentBase = "ortomosaico";
 
 function b64ToBuffer(b64){ var bin = atob(b64), buf = new Uint8Array(bin.length); for (var i=0;i<bin.length;i++) buf[i]=bin.charCodeAt(i); return buf.buffer; }
 
-Promise.all(["heightmeta.json","cuencas.geojson","escorrentias.geojson","agua.geojson","limite.geojson","puntos_referencia.geojson"]
+Promise.all(["heightmeta.json","cuencas.geojson","escorrentias.geojson","agua.geojson","limite.geojson"]
   .map(function(u){ return fetch(u).then(function(r){ setProgress(0.05+Math.random()*0.25); return r.json(); }); })
 ).then(function(res){
-  meta=res[0]; gCu=res[1]; gEsc=res[2]; gAgua=res[3]; gLim=res[4]; gPR=res[5];
+  meta=res[0]; gCu=res[1]; gEsc=res[2]; gAgua=res[3]; gLim=res[4];
   heightArr = new Float32Array(b64ToBuffer(meta.height_b64));
   validArr = new Uint8Array(b64ToBuffer(meta.valid_b64));
   setProgress(0.4);
@@ -419,28 +416,8 @@ function buildVectors(){
   grp.lim = new THREE.Group();
   gLim.features.forEach(function(f){ f.geometry.coordinates.forEach(function(ring){ grp.lim.add(tubeLine(ringToPoints(densify(ring, 4), 0.5), 0xffffff, 0.9, true)); }); });
   terrainGroup.add(grp.lim);
-  // puntos de referencia
-  grp.pr = new THREE.Group();
-  gPR.features.forEach(function(f){
-    var p = f.geometry.coordinates, l = toLocalXZ(p[0],p[1]), h = heightAtGeo(p[0],p[1])-zmin;
-    var pin = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,6,12), new THREE.MeshBasicMaterial({color:0x222222}));
-    pin.position.set(l[0], h+3, l[1]);
-    var head = new THREE.Mesh(new THREE.ConeGeometry(3.2,5,4), new THREE.MeshBasicMaterial({color:0xffd000}));
-    head.position.set(l[0], h+8.5, l[1]); head.rotation.x = Math.PI;
-    var spr = makeLabel(f.properties.ID); spr.position.set(l[0], h+15, l[1]);
-    var g = new THREE.Group(); g.add(pin); g.add(head); g.add(spr); g.userData = f.properties; grp.pr.add(g);
-  });
-  terrainGroup.add(grp.pr);
 }
 
-function makeLabel(text){
-  var c = document.createElement("canvas"); c.width=128; c.height=56; var x=c.getContext("2d");
-  x.fillStyle="#ffd000"; x.strokeStyle="#000"; x.lineWidth=3;
-  x.beginPath(); x.roundRect ? x.roundRect(4,6,120,44,9) : x.rect(4,6,120,44); x.fill(); x.stroke();
-  x.fillStyle="#000"; x.font="bold 30px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,64,29);
-  var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
-  var s = new THREE.Sprite(new THREE.SpriteMaterial({map:t, depthTest:false})); s.scale.set(22,9.6,1); s.renderOrder = 10; return s;
-}
 
 function pointInRing(x, z, ring){
   var inside=false;
@@ -476,7 +453,6 @@ function setupUI(){
   bind("chk-agua", function(v){ ovl.agua.visible=v; });
   bind("chk-cuencas", function(v){ ovl.cuencas.visible=v; grp.cu.visible=v; });
   bind("chk-curvas", function(v){ ovl.curvas.visible=v; });
-  bind("chk-pr", function(v){ grp.pr.visible=v; });
   bind("chk-lim", function(v){ grp.lim.visible=v; });
   var exagEl=document.getElementById("exag"), exagVal=document.getElementById("exagVal");
   exagEl.addEventListener("input", function(){ exaggeration=parseFloat(this.value); terrainGroup.scale.y=exaggeration; exagVal.textContent=exaggeration.toFixed(1)+"×"; });
@@ -498,7 +474,6 @@ function setupUI(){
   function handleTap(ev){
     var rect=dom.getBoundingClientRect(), ndc=new THREE.Vector2(((ev.clientX-rect.left)/rect.width)*2-1, -((ev.clientY-rect.top)/rect.height)*2+1);
     var rc=new THREE.Raycaster(); rc.setFromCamera(ndc, camera);
-    if (grp.pr.visible){ var hp = rc.intersectObjects(grp.pr.children, true); if (hp.length){ var o=hp[0].object; while(o && !o.userData.ID) o=o.parent; if (o){ showPR(o.userData, ev); return; } } }
     var hits = rc.intersectObject(terrainMesh, false); if (!hits.length) return;
     var pt=hits[0].point, gx=pt.x+cx, gy=cy-pt.z, h=heightAtGeo(gx,gy);
     var html = "<h3>Punto del terreno</h3>" + row("Altura", fmt(h,2)+" m s.n.m.") + row("X (Este)", fmt(gx,1)) + row("Y (Norte)", fmt(gy,1));
@@ -506,16 +481,12 @@ function setupUI(){
     if (a){ html += "<h3 style='margin-top:.55rem'>"+a.tipo+"</h3>" + row("Superficie", fmt(a.area_m2,0)+" m²") + row("Profundidad máx.", fmt(a.prof_max,2)+" m") + row("Volumen", fmt(a.vol_m3,1)+" m³");
       if (a.obs) html += "<div class='fm'>"+a.obs.replace("dia","día")+"</div>"; }
     var c = findIn(cuFeat, pt.x, pt.z);
-    if (c){ html += "<h3 style='margin-top:.55rem'>"+(c.nombre==="Difuso"?"Escurrimiento difuso":"Cuenca "+c.nombre)+"</h3>" + row("Superficie", fmt(c.area_ha,2)+" ha") +
+    if (c){ html += "<h3 style='margin-top:.55rem'>"+(c.nombre==="Difuso"?"Escurrimiento difuso":"Subcuenca superficial "+c.nombre.replace(/^C/,"S"))+"</h3>" + row("Superficie", fmt(c.area_ha,2)+" ha") +
       row("Altura", fmt(c.cota_min,1)+" – "+fmt(c.cota_max,1)+" m");
     }
     showPopup(html, ev);
   }
   document.getElementById("popupClose").addEventListener("click", function(){ document.getElementById("popup").style.display="none"; });
-}
-function showPR(p, ev){
-  showPopup("<h3>"+p.ID+" · punto de referencia</h3>" + row("X (Este)", fmt(p.X,2)) + row("Y (Norte)", fmt(p.Y,2)) + row("Z", fmt(p.Z_SNM,2)+" m s.n.m.") +
-    "<div class='fm'>"+p.DESCRIP+"</div>", ev);
 }
 function showPopup(html, ev){
   var pop=document.getElementById("popup"); document.getElementById("popupBody").innerHTML=html; pop.style.display="block";
